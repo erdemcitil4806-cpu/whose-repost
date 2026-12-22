@@ -29,24 +29,47 @@ exports.handler = async (event) => {
     };
   }
 
-  try {
-    const url = `https://tiktok-scraper7.p.rapidapi.com/user/reposts?unique_id=${encodeURIComponent(rawUsername)}&count=${count}&cursor=0`;
-    const res = await fetch(url, {
-      method: "GET",
-      headers: {
-        "x-rapidapi-host": "tiktok-scraper7.p.rapidapi.com",
-        "x-rapidapi-key": apiKey
-      }
-    });
+  const apiHeaders = {
+    "x-rapidapi-host": "tiktok-scraper7.p.rapidapi.com",
+    "x-rapidapi-key": apiKey
+  };
 
+  try {
+    // 1. Önce username -> user_id çevrimi yap
+    const infoUrl = `https://tiktok-scraper7.p.rapidapi.com/user/info?unique_id=${encodeURIComponent(rawUsername)}`;
+    const infoRes = await fetch(infoUrl, { method: "GET", headers: apiHeaders });
+    const infoData = await infoRes.json();
+
+    const userId = infoData?.data?.user?.id || infoData?.data?.id || "";
+    if (!userId) {
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          username: rawUsername,
+          videos: [],
+          message: "Kullanıcı bulunamadı veya user_id alınamadı."
+        })
+      };
+    }
+
+    // 2. Alınan user_id ile repostları çek
+    const repostUrl = `https://tiktok-scraper7.p.rapidapi.com/user/reposts?user_id=${encodeURIComponent(userId)}&count=${count}&cursor=0`;
+    const res = await fetch(repostUrl, { method: "GET", headers: apiHeaders });
     const data = await res.json();
+
     const videos = data?.data?.videos || data?.data?.items || data?.data || [];
 
     if (!Array.isArray(videos) || videos.length === 0) {
       return {
         statusCode: 200,
         headers,
-        body: JSON.stringify({ username: rawUsername, videos: [], message: "Repost bulunamadı veya hesap gizli." })
+        body: JSON.stringify({
+          username: rawUsername,
+          userId,
+          videos: [],
+          message: "Repost bulunamadı veya hesap gizli."
+        })
       };
     }
 
@@ -62,7 +85,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 200,
       headers,
-      body: JSON.stringify({ username: rawUsername, videos: cleaned })
+      body: JSON.stringify({ username: rawUsername, userId, videos: cleaned })
     };
   } catch (err) {
     return {
