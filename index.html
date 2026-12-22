@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Whose Repost</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: rgba(17, 24, 39, 0.88);
+      --border: rgba(255, 255, 255, 0.1);
+      --primary: #ec4899;
+      --accent: #6366f1;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+    body {
+      background: radial-gradient(circle at top left, #3b0764, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+    .container { width: 100%; max-width: 480px; margin-top: 10px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .logo {
+      font-size: 1.4rem; font-weight: 800;
+      background: linear-gradient(135deg, #f472b6, #818cf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.78rem; padding: 5px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
+    .dot.connected { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .card {
+      background: var(--card); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 20px; padding: 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4); margin-bottom: 16px;
+    }
+    h2 { font-size: 1.25rem; margin-bottom: 8px; }
+    p.sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 14px; line-height: 1.45; }
+    input[type="text"] {
+      width: 100%; padding: 13px 15px; border-radius: 12px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.05);
+      color: var(--text); font-size: 1rem; outline: none; margin-bottom: 10px;
+    }
+    input[type="text"]:focus { border-color: var(--primary); }
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.2s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: white;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--accent)); }
+    .btn-secondary { background: rgba(255,255,255,0.08); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn-row { display: flex; gap: 10px; margin-top: 8px; }
+    .room-code-box {
+      text-align: center; padding: 16px; border-radius: 14px;
+      background: rgba(236,72,153,0.12); border: 1px dashed rgba(244,114,182,0.5);
+      margin-bottom: 14px;
+    }
+    .room-code { font-size: 2.3rem; font-weight: 800; letter-spacing: 6px; color: #f9a8d4; }
+    .player-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .player-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border); font-size: 0.92rem;
+    }
+    .badge {
+      font-size: 0.76rem; padding: 4px 10px; border-radius: 999px;
+      background: rgba(236,72,153,0.2); color: #fbcfe8; font-weight: 600;
+    }
+    .video-stage {
+      position: relative; width: 100%; border-radius: 16px; overflow: hidden;
+      background: #000; border: 1px solid var(--border); margin-bottom: 12px;
+      aspect-ratio: 9/16; max-height: 460px; display: flex; align-items: center; justify-content: center;
+    }
+    .video-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .timer-bar { width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+    .timer-fill { height: 100%; background: linear-gradient(90deg, var(--success), var(--warning), var(--danger)); transition: width 0.25s linear; }
+    .guess-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .guess-btn {
+      padding: 13px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06); color: var(--text); font-weight: 600;
+      cursor: pointer; transition: 0.2s; font-size: 0.95rem;
+    }
+    .guess-btn.selected { border-color: var(--primary); background: rgba(236,72,153,0.3); }
+    .guess-btn.correct { border-color: var(--success); background: rgba(16,185,129,0.3); }
+    .guess-btn.wrong { border-color: var(--danger); background: rgba(239,68,68,0.25); }
+    .emoji-bar { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; }
+    .emoji-btn {
+      background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+      border-radius: 999px; width: 42px; height: 42px; font-size: 1.3rem; cursor: pointer;
+    }
+    .floating-emoji {
+      position: fixed; bottom: 80px; font-size: 2.2rem; pointer-events: none;
+      animation: floatUp 2.2s ease-out forwards; z-index: 999;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.7); opacity: 1; }
+      100% { transform: translateY(-280px) scale(1.3); opacity: 0; }
+    }
+    .podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 18px 0; }
+    .podium-item {
+      flex: 1; text-align: center; padding: 14px 8px; border-radius: 14px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    }
+    .podium-item.first { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.5); padding-top: 22px; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 0.85rem; border: 1px solid var(--border); opacity: 0; pointer-events: none;
+      transition: 0.25s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="logo">🔁 Whose Repost</div>
+      <div class="status-badge">
+        <span class="dot" id="connDot"></span>
+        <span id="connText">Bağlanıyor...</span>
+      </div>
+    </div>
+
+    <!-- 1. ANA EKRAN -->
+    <div id="screenHome" class="card">
+      <h2>TikTok Repost Tahmin Oyunu</h2>
+      <p class="sub">Adını ve herkese açık TikTok kullanıcı adını yaz; sistem her oyuncudan rastgele repostları otomatik çeksin!</p>
+      <input type="text" id="playerName" placeholder="Adın (ör: Erdem)" maxlength="18" />
+      <input type="text" id="tiktokUser" placeholder="TikTok kullanıcı adın (ör: @kullaniciadi)" maxlength="32" />
+      <button class="btn btn-primary" onclick="createRoom()">🚀 Oda Oluştur</button>
+      <div style="text-align:center; margin: 14px 0; color: var(--muted); font-size: 0.85rem;">— veya —</div>
+      <input type="text" id="joinCode" placeholder="4 haneli oda kodu" maxlength="4" inputmode="numeric" />
+      <button class="btn btn-secondary" onclick="joinRoom()">🔗 Odaya Katıl</button>
+    </div>
+
+    <!-- 2. LOBİ EKRANI -->
+    <div id="screenLobby" class="card hidden">
+      <div class="room-code-box">
+        <div style="font-size:0.75rem; color:var(--muted);">ODA KODU</div>
+        <div class="room-code" id="lobbyCode">----</div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn btn-secondary" style="padding:9px; font-size:0.85rem;" onclick="copyLink()">Linki Kopyala</button>
+        </div>
+      </div>
+      <h2>Oyuncular</h2>
+      <div class="player-list" id="playerList"></div>
+      <p class="sub" id="loadingMsg" style="text-align:center; color:#fbcfe8;"></p>
+      <button class="btn btn-primary hidden" id="btnStartGame" onclick="startGame()">▶️ Repostları Çek ve Başlat</button>
+      <button class="btn btn-danger" style="margin-top:10px;" onclick="leaveRoom()">Odadan Çık</button>
+    </div>
+
+    <!-- 3. TAHMİN EKRANI -->
+    <div id="screenGame" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.9rem;">
+        <span id="roundLabel">Repost 1 / 1</span>
+        <span id="timerLabel" style="font-weight:700; color:#fbbf24;">25s</span>
+      </div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFill" style="width:100%;"></div></div>
+
+      <div class="video-stage">
+        <video id="gameVideo" controls playsinline autoplay loop muted></video>
+      </div>
+      <p id="videoCaption" class="sub" style="text-align:center; margin-bottom:10px;"></p>
+
+      <div class="emoji-bar">
+        <button class="emoji-btn" onclick="sendEmoji('😂')">😂</button>
+        <button class="emoji-btn" onclick="sendEmoji('🔥')">🔥</button>
+        <button class="emoji-btn" onclick="sendEmoji('😱')">😱</button>
+        <button class="emoji-btn" onclick="sendEmoji('💀')">💀</button>
+        <button class="emoji-btn" onclick="sendEmoji('👏')">👏</button>
+      </div>
+
+      <div id="revealBanner" class="hidden" style="text-align:center; padding:10px; border-radius:12px; margin-bottom:12px; font-weight:700;"></div>
+      <div class="guess-grid" id="guessGrid"></div>
+      <button class="btn btn-primary hidden" id="btnNextVideo" onclick="nextVideo()" style="margin-top:8px;">Sonraki Repost ➡️</button>
+    </div>
+
+    <!-- 4. SONUÇ EKRANI -->
+    <div id="screenResults" class="card hidden">
+      <h2 style="text-align:center;">🏆 Oyun Bitti!</h2>
+      <div class="podium" id="podium"></div>
+      <div class="player-list" id="finalScores"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="playAgain()">🔄 Tekrar Oyna</button>
+        <button class="btn btn-danger" onclick="closeRoom()">🗑️ Odayı Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBA_9CaBwqGoXv5kX0NIu78pmYHF63xJ6Y",
+      authDomain: "whose-photos.firebaseapp.com",
+      databaseURL: "https://whose-photos-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "whose-photos",
+      storageBucket: "whose-photos.firebasestorage.app",
+      messagingSenderId: "213984708121",
+      appId: "1:213984708121:web:4c0742cb72a41b6920cc88",
+      measurementId: "G-NJT78651FG"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    db.ref('.info/connected').on('value', (snap) => {
+      const ok = snap.val() === true;
+      document.getElementById('connDot').classList.toggle('connected', ok);
+      document.getElementById('connText').textContent = ok ? 'Bağlandı' : 'Bağlanıyor...';
+    });
+
+    const urlRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlRoom) document.getElementById('joinCode').value = urlRoom.slice(0, 4);
+
+    let roomCode = null;
+    let playerId = localStorage.getItem('wr_playerId') || ('p_' + Math.random().toString(36).slice(2, 9));
+    localStorage.setItem('wr_playerId', playerId);
+    let isHost = false;
+    let roomRef = null;
+    let reactionRef = null;
+    let roomData = null;
+    let timerInterval = null;
+    let lastReactionKey = null;
+    const ROUND_SECONDS = 25;
+
+    const savedName = localStorage.getItem('wr_name');
+    const savedTT = localStorage.getItem('wr_tt');
+    if (savedName) document.getElementById('playerName').value = savedName;
+    if (savedTT) document.getElementById('tiktokUser').value = savedTT;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    function showScreen(id) {
+      ['screenHome', 'screenLobby', 'screenGame', 'screenResults'].forEach(s => {
+        document.getElementById(s).classList.toggle('hidden', s !== id);
+      });
+    }
+
+    function getInputs() {
+      const name = document.getElementById('playerName').value.trim();
+      const tt = document.getElementById('tiktokUser').value.trim().replace(/^@/, '');
+      if (!name || !tt) { showToast('Adını ve TikTok kullanıcı adını yaz!'); return null; }
+      localStorage.setItem('wr_name', name);
+      localStorage.setItem('wr_tt', tt);
+      return { name, tt };
+    }
+
+    async function createRoom() {
+      const inp = getInputs();
+      if (!inp) return;
+      roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      isHost = true;
+      roomRef = db.ref('repost_rooms/' + roomCode);
+      await roomRef.set({
+        hostId: playerId,
+        status: 'lobby',
+        currentIndex: 0,
+        revealed: false,
+        players: { [playerId]: { name: inp.name, tt: inp.tt, score: 0 } }
+      });
+      listenRoom();
+    }
+
+    async function joinRoom() {
+      const inp = getInputs();
+      if (!inp) return;
+      const code = document.getElementById('joinCode').value.trim();
+      if (code.length !== 4) { showToast('4 haneli oda kodu gir!'); return; }
+      const snap = await db.ref('repost_rooms/' + code).once('value');
+      if (!snap.exists()) { showToast('Böyle bir oda bulunamadı!'); return; }
+      roomCode = code;
+      roomRef = db.ref('repost_rooms/' + roomCode);
+      await roomRef.child('players/' + playerId).set({ name: inp.name, tt: inp.tt, score: 0 });
+      isHost = snap.val().hostId === playerId;
+      listenRoom();
+    }
+
+    function listenRoom() {
+      roomRef.on('value', (snap) => {
+        if (!snap.exists()) {
+          showToast('Oda kapatıldı.');
+          cleanup();
+          showScreen('screenHome');
+          return;
+        }
+        roomData = snap.val();
+        isHost = roomData.hostId === playerId;
+        if (roomData.status === 'lobby') renderLobby();
+        else if (roomData.status === 'playing') renderGame();
+        else if (roomData.status === 'results') renderResults();
+      });
+
+      if (reactionRef) reactionRef.off();
+      reactionRef = roomRef.child('reactions');
+      reactionRef.limitToLast(1).on('child_added', (snap) => {
+        const d = snap.val();
+        if (!d || snap.key === lastReactionKey || Date.now() - (d.ts || 0) > 4000) return;
+        lastReactionKey = snap.key;
+        const el = document.createElement('div');
+        el.className = 'floating-emoji';
+        el.textContent = d.emoji;
+        el.style.left = (15 + Math.random() * 70) + '%';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      });
+    }
+
+    function cleanup() {
+      if (roomRef) roomRef.off();
+      if (reactionRef) reactionRef.off();
+      clearInterval(timerInterval);
+    }
+
+    function copyLink() {
+      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      navigator.clipboard.writeText(url);
+      showToast('Oda linki kopyalandı!');
+    }
+
+    function sendEmoji(emoji) {
+      if (!roomRef) return;
+      roomRef.child('reactions').push({ emoji, ts: Date.now() });
+    }
+
+    function renderLobby() {
+      showScreen('screenLobby');
+      document.getElementById('lobbyCode').textContent = roomCode;
+      const list = document.getElementById('playerList');
+      list.innerHTML = '';
+      Object.entries(roomData.players || {}).forEach(([id, p]) => {
+        const d = document.createElement('div');
+        d.className = 'player-item';
+        d.innerHTML = `<span>${p.name} ${id === roomData.hostId ? '👑' : ''}</span><span class="badge">@${p.tt}</span>`;
+        list.appendChild(d);
+      });
+      const btnStart = document.getElementById('btnStartGame');
+      btnStart.classList.toggle('hidden', !isHost);
+    }
+
+    async function startGame() {
+      const btn = document.getElementById('btnStartGame');
+      const msg = document.getElementById('loadingMsg');
+      btn.disabled = true;
+      msg.textContent = 'Oyuncuların TikTok repostları çekiliyor...';
+
+      const players = Object.entries(roomData.players || {});
+      const pool = [];
+
+      for (const [pid, p] of players) {
+        try {
+          const res = await fetch(`/.netlify/functions/get-reposts?username=${encodeURIComponent(p.tt)}&count=10`);
+          const data = await res.json();
+          if (data.videos && data.videos.length) {
+            data.videos.forEach(v => pool.push({ ownerId: pid, playUrl: v.playUrl, title: v.title, cover: v.cover }));
+          }
+        } catch (e) {
+          console.error(p.tt, e);
+        }
+      }
+
+      if (!pool.length) {
+        msg.textContent = 'Hiç repost bulunamadı! Hesapların herkese açık olduğundan ve RAPIDAPI_KEY ayarlı olduğundan emin ol.';
+        btn.disabled = false;
+        return;
+      }
+
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+
+      msg.textContent = '';
+      btn.disabled = false;
+      await roomRef.update({
+        status: 'playing',
+        videos: pool,
+        currentIndex: 0,
+        revealed: false,
+        guesses: null,
+        roundStart: Date.now()
+      });
+    }
+
+    function renderGame() {
+      showScreen('screenGame');
+      const videos = roomData.videos || [];
+      const idx = roomData.currentIndex || 0;
+      const vid = videos[idx];
+      if (!vid) return;
+
+      document.getElementById('roundLabel').textContent = `Repost ${idx + 1} / ${videos.length}`;
+      const videoEl = document.getElementById('gameVideo');
+      if (videoEl.src !== vid.playUrl) {
+        videoEl.src = vid.playUrl;
+        videoEl.poster = vid.cover || '';
+      }
+      document.getElementById('videoCaption').textContent = vid.title || '';
+
+      const players = roomData.players || {};
+      const guesses = roomData.guesses || {};
+      const myGuess = guesses[playerId]?.targetId;
+      const revealed = roomData.revealed;
+
+      const grid = document.getElementById('guessGrid');
+      grid.innerHTML = '';
+      Object.entries(players).forEach(([id, p]) => {
+        const b = document.createElement('button');
+        b.className = 'guess-btn';
+        b.textContent = p.name;
+        if (revealed) {
+          b.disabled = true;
+          if (id === vid.ownerId) b.classList.add('correct');
+          else if (id === myGuess) b.classList.add('wrong');
+        } else {
+          if (id === myGuess) b.classList.add('selected');
+          b.onclick = () => submitGuess(id);
+        }
+        grid.appendChild(b);
+      });
+
+      const banner = document.getElementById('revealBanner');
+      if (revealed) {
+        const ownerName = players[vid.ownerId]?.name || 'Bilinmiyor';
+        banner.classList.remove('hidden');
+        banner.style.background = 'rgba(16,185,129,0.2)';
+        banner.style.color = '#6ee7b7';
+        banner.textContent = `Bu videoyu repostlayan: ${ownerName}!`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      const btnNext = document.getElementById('btnNextVideo');
+      btnNext.classList.toggle('hidden', !(revealed && isHost));
+      btnNext.textContent = idx + 1 >= videos.length ? '🏆 Sonuçları Gör' : 'Sonraki Repost ➡️';
+
+      clearInterval(timerInterval);
+      if (!revealed) {
+        timerInterval = setInterval(() => {
+          const elapsed = (Date.now() - roomData.roundStart) / 1000;
+          const left = Math.max(0, ROUND_SECONDS - elapsed);
+          document.getElementById('timerLabel').textContent = Math.ceil(left) + 's';
+          document.getElementById('timerFill').style.width = ((left / ROUND_SECONDS) * 100) + '%';
+          if (left <= 0 && isHost) revealRound();
+        }, 250);
+      } else {
+        document.getElementById('timerLabel').textContent = '0s';
+        document.getElementById('timerFill').style.width = '0%';
+      }
+    }
+
+    async function submitGuess(targetId) {
+      if (roomData.revealed) return;
+      const elapsed = Math.min(ROUND_SECONDS, (Date.now() - roomData.roundStart) / 1000);
+      await roomRef.child('guesses/' + playerId).set({ targetId, time: elapsed });
+      const total = Object.keys(roomData.players || {}).length;
+      const count = Object.keys(roomData.guesses || {}).length + (roomData.guesses?.[playerId] ? 0 : 1);
+      if (count >= total && isHost) revealRound();
+    }
+
+    async function revealRound() {
+      if (roomData.revealed) return;
+      const vid = (roomData.videos || [])[roomData.currentIndex];
+      const guesses = roomData.guesses || {};
+      const updates = { revealed: true };
+      if (vid) {
+        Object.entries(guesses).forEach(([pid, g]) => {
+          if (g.targetId === vid.ownerId) {
+            const cur = roomData.players?.[pid]?.score || 0;
+            const bonus = Math.round((ROUND_SECONDS - (g.time || ROUND_SECONDS)) * 4);
+            updates[`players/${pid}/score`] = cur + 100 + Math.max(0, bonus);
+          }
+        });
+      }
+      await roomRef.update(updates);
+    }
+
+    async function nextVideo() {
+      const next = (roomData.currentIndex || 0) + 1;
+      if (next >= (roomData.videos || []).length) await roomRef.update({ status: 'results' });
+      else await roomRef.update({ currentIndex: next, revealed: false, guesses: null, roundStart: Date.now() });
+    }
+
+    function renderResults() {
+      clearInterval(timerInterval);
+      showScreen('screenResults');
+      const players = Object.entries(roomData.players || {})
+        .map(([id, p]) => ({ id, name: p.name, score: p.score || 0 }))
+        .sort((a, b) => b.score - a.score);
+
+      const podiumEl = document.getElementById('podium');
+      podiumEl.innerHTML = '';
+      const top = [players[1], players[0], players[2]].filter(Boolean);
+      top.forEach((p) => {
+        const isFirst = p.id === players[0]?.id;
+        const div = document.createElement('div');
+        div.className = 'podium-item' + (isFirst ? ' first' : '');
+        div.innerHTML = `<div style="font-size:1.5rem;">${isFirst ? '🥇' : (p.id === players[1]?.id ? '🥈' : '🥉')}</div><div style="font-weight:700;">${p.name}</div><div style="color:#fbbf24; font-weight:700;">${p.score} p</div>`;
+        podiumEl.appendChild(div);
+      });
+
+      const listEl = document.getElementById('finalScores');
+      listEl.innerHTML = '';
+      players.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'player-item';
+        div.innerHTML = `<span>#${i + 1} ${p.name}</span><span class="badge">${p.score} puan</span>`;
+        listEl.appendChild(div);
+      });
+    }
+
+    async function playAgain() {
+      const players = {};
+      Object.entries(roomData.players || {}).forEach(([id, p]) => {
+        players[id] = { name: p.name, tt: p.tt, score: 0 };
+      });
+      await roomRef.update({ status: 'lobby', videos: null, guesses: null, reactions: null, revealed: false, currentIndex: 0, players });
+    }
+
+    async function closeRoom() { await roomRef.remove(); }
+    function leaveRoom() { cleanup(); roomCode = null; showScreen('screenHome'); }
+  </script>
+</body>
+</html>
