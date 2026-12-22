@@ -78,7 +78,7 @@ exports.handler = async (event) => {
       .map((v) => ({
         id: v.video_id || v.id || String(Math.random()),
         title: (v.title || v.desc || "").slice(0, 100),
-      playUrl: v.wmplay || v.hdplay || v.play || "",
+        playUrl: v.play || v.hdplay || v.wmplay || "",
         cover: v.cover || v.origin_cover || ""
       }))
       .filter((v) => v.playUrl);
