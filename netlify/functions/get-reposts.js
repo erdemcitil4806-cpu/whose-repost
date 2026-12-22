@@ -48,7 +48,7 @@ exports.handler = async (event) => {
         body: JSON.stringify({
           username: rawUsername,
           videos: [],
-          message: "Kullanıcı bulunamadı veya user_id alınamadı."
+          message: "Kullanıcı bulunamadı veya user_id alınamadı.",
           debug: infoData
         })
       };
