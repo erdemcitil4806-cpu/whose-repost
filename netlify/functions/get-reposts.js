@@ -49,6 +49,7 @@ exports.handler = async (event) => {
           username: rawUsername,
           videos: [],
           message: "Kullanıcı bulunamadı veya user_id alınamadı."
+          debug: infoData
         })
       };
     }
